@@ -1,0 +1,14 @@
+MI RETO DE AHORRO – PAQUETE PWA
+
+Contenido:
+- index.html: calendario reutilizable de 52 semanas
+- manifest.webmanifest: nombre e iconos de la aplicación
+- sw.js: caché para apertura sin conexión
+- icons/: iconos para Android y iOS
+
+La aplicación ya no depende de un año ni de fechas específicas.
+Conserva el esquema de 52 depósitos: comienza en $52 y disminuye $1 cada semana,
+para una meta total de $1.378.
+
+Publica el CONTENIDO de este ZIP en la raíz de un sitio HTTPS (por ejemplo Netlify Drop).
+No cambies los nombres ni la estructura de los archivos.
