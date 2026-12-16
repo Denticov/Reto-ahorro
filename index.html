@@ -56,6 +56,12 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:22px 8px}
  <div class="card"><div class="metric-label">PENDIENTE</div><div class="metric" id="remaining">$1.378,00</div><div class="small">Para llegar a la meta</div></div>
 </section>
 <nav><button class="active" data-tab="calendar">Calendario</button><button data-tab="stats">Resumen mensual</button><button data-tab="history">Historial</button><button data-tab="backup">Respaldo</button></nav>
+<section class="panel" id="reminders">
+ <h2>Recordatorios semanales</h2>
+ <p class="small">Activa las notificaciones para recibir cada lunes a las 08:00 (hora de Ecuador) el monto que corresponde depositar. La activación es individual para este dispositivo.</p>
+ <div class="actions"><button class="primary" id="enablePush" type="button">Activar recordatorios</button></div>
+ <p class="small" id="pushStatus" role="status">Notificaciones desactivadas.</p>
+</section>
 <section id="calendar" class="tab panel">
  <h2>Calendario de depósitos</h2>
  <p class="small">Marca la casilla de la izquierda cuando hayas realizado el depósito. Verás el monto semanal y el acumulado programado. El acumulado real se calcula con las semanas marcadas.</p>
@@ -144,6 +150,51 @@ if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
 }
+</script>
+<script>
+(()=>{
+ const button=document.getElementById("enablePush");
+ const status=document.getElementById("pushStatus");
+ const b64ToBytes=value=>{
+   const padded=value+"=".repeat((4-value.length%4)%4);
+   const raw=atob(padded.replace(/-/g,"+").replace(/_/g,"/"));
+   return Uint8Array.from(raw,c=>c.charCodeAt(0));
+ };
+ const setStatus=message=>{status.textContent=message};
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+   button.disabled=true;setStatus("Este navegador no admite notificaciones web push.");return;
+ }
+ if(Notification.permission==="granted")setStatus("Permiso concedido. Este dispositivo puede recibir recordatorios.");
+ if(Notification.permission==="denied"){button.disabled=true;setStatus("Las notificaciones están bloqueadas en el navegador. Actívalas desde los ajustes del sitio.");}
+ button.addEventListener("click",async()=>{
+   button.disabled=true;setStatus("Configurando recordatorios...");
+   try{
+     const configResponse=await fetch("/.netlify/functions/push-config",{cache:"no-store"});
+     if(!configResponse.ok)throw new Error("El servicio de notificaciones aún no está configurado.");
+     const config=await configResponse.json();
+     const permission=await Notification.requestPermission();
+     if(permission!=="granted")throw new Error("No se concedió permiso para enviar notificaciones.");
+     const registration=await navigator.serviceWorker.ready;
+     let subscription=await registration.pushManager.getSubscription();
+     if(!subscription){
+       subscription=await registration.pushManager.subscribe({
+         userVisibleOnly:true,
+         applicationServerKey:b64ToBytes(config.publicKey)
+       });
+     }
+     const saved=await fetch("/.netlify/functions/subscribe",{
+       method:"POST",headers:{"content-type":"application/json"},
+       body:JSON.stringify(subscription)
+     });
+     if(!saved.ok)throw new Error("No se pudo registrar este dispositivo. Inténtalo nuevamente.");
+     setStatus("¡Recordatorios activados en este dispositivo! Recibirás el aviso semanal los lunes a las 08:00.");
+     button.textContent="Recordatorios activados";
+   }catch(error){
+     setStatus(error.message||"No se pudo activar el recordatorio.");
+     button.disabled=Notification.permission==="denied";
+   }
+ });
+})();
 </script>
 
 </body></html>
