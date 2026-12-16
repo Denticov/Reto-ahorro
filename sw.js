@@ -1,4 +1,4 @@
-const CACHE_NAME = "reto-ahorro-52-semanas-v1";
+const CACHE_NAME = "reto-ahorro-52-semanas-v2";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -24,11 +24,34 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+
+  const url = new URL(event.request.url);
+  const isAppDocument =
+    url.origin === self.location.origin &&
+    (event.request.mode === "navigate" ||
+     url.pathname.endsWith("/index.html") ||
+     url.pathname.endsWith("/"));
+
+  if (isAppDocument) {
+    event.respondWith(
+      fetch(event.request).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
+        return response;
+      }).catch(() =>
+        caches.match(event.request).then(cached => cached || caches.match("./index.html"))
+      )
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
       return fetch(event.request).then(response => {
-        if (response && response.ok && new URL(event.request.url).origin === self.location.origin) {
+        if (response && response.ok && url.origin === self.location.origin) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
         }
